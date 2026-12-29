@@ -56,8 +56,10 @@ async function onScan(text) {
   busy = true;
   show('Checking ' + found[0] + '…');
   try {
+    const requestStarted = performance.now();
     const r = await api({ pin: pin, code: found[0] });
-    show((r.dup ? 'ALREADY SCANNED' : r.registered ? 'REGISTERED' : 'NOT REGISTERED') + (r.outsider ? '\nThis ITS Number does not belong to Burhani Mohalla' : '') + '\n' + r.name + '\nITS ' + r.its + (r.dup ? '\nThis card has already been used' : ''), r.dup ? 'used' : r.registered && !r.outsider ? 'ok' : 'bad');
+    const serverMs = Math.round(performance.now() - requestStarted);
+    show((r.dup ? 'ALREADY SCANNED' : r.registered ? 'REGISTERED' : 'NOT REGISTERED') + (r.outsider ? '\nThis ITS Number does not belong to Burhani Mohalla' : '') + '\n' + r.name + '\nITS ' + r.its + (r.dup ? '\nThis card has already been used' : '') + '\nAPI round trip: ' + (serverMs / 1000).toFixed(2) + ' sec', r.dup ? 'used' : r.registered && !r.outsider ? 'ok' : 'bad');
     if (navigator.vibrate) navigator.vibrate(r.dup ? [300, 100, 300] : r.registered ? 120 : [120, 80, 120]);
     beep(r.registered && !r.dup && !r.outsider);
     last = found[0];
@@ -75,7 +77,7 @@ $('start').onclick = async () => {
     $('login').hidden = true;
     $('reader').hidden = false;
     await new Html5Qrcode('reader').start({ facingMode: 'environment' },
-      { fps: 10, qrbox: (w, h) => { const side = Math.floor(Math.min(w, h) * .85); return { width: side, height: side }; } }, onScan);
+      { fps: 15, qrbox: (w, h) => { const side = Math.floor(Math.min(w, h) * .70); return { width: side, height: side }; } }, onScan);
     show('Welcome ' + r.name + '\nPoint the camera at the QR code or ITS barcode');
   } catch (e) {
     $('login').hidden = false;
@@ -94,3 +96,4 @@ try {
 </script>
 </body>
 </html>
+
