@@ -11,6 +11,13 @@ button{background:#4a2c17;color:#fff}
 #msg{padding:12px;border-radius:8px;font-size:18px}
 .ok{background:#c8ecc9}.bad{background:#f8b4ab}.used{background:#ffe29a}
 [hidden]{display:none}
+.pw{display:block;position:relative}
+.pw input{padding-right:48px!important}
+.pw .eye{position:absolute;right:4px;top:0;bottom:0;margin:auto 0;width:40px;height:40px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;color:#80603a}
+.eye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.eye .slash{display:none}.eye.on .slash{display:inline}
+label.keep{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-size:14px;text-align:left}
+label.keep input{width:18px;height:18px;margin:0;flex:none}
 </style>
 </head>
 <body>
@@ -30,8 +37,9 @@ const show = (lines, cls) => { $('msg').className = cls || ''; $('msg').innerTex
 const post = body => fetch(API, { method: 'POST', body: JSON.stringify(body) })
   .then(r => r.json()).then(r => { if (!r.ok) throw new Error(r.error); return r.data; });
 function view() { $('login').hidden = !!token; $('cam').hidden = !token; }
-$('go').onclick = () => post({ action: 'login', id: $('uid').value.trim(), password: $('pw').value })
-  .then(r => { token = r.token; show([]); view(); $('start').click(); }).catch(e => show([e.message], 'bad'));
+let keep;
+$('go').onclick = () => { const save = keep(); post({ action: 'login', id: $('uid').value.trim(), password: $('pw').value })
+  .then(r => { save(); token = r.token; show([]); view(); $('start').click(); }).catch(e => show([e.message], 'bad')); };
 function onCode(code) {
   // Ignore the same card while it is still in front of the camera
   if (busy || (code === last && Date.now() - lastAt < 5000)) return;
@@ -62,6 +70,50 @@ $('stop').onclick = () => reader.stop().then(() => {
 });
 view();
 if (token) $('start').click(); // the camera opens at once
+
+// Every password box gets an eye button to show or hide what is typed
+const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z"/><path class="slash" d="M4 4l16 16"/></svg>';
+function addEyes() {
+  document.querySelectorAll('input[type=password]:not([data-eye])').forEach(input => {
+    input.dataset.eye = '1';
+    const wrap = document.createElement('span'), eye = document.createElement('button');
+    wrap.className = 'pw';
+    eye.type = 'button'; eye.className = 'eye'; eye.innerHTML = EYE;
+    eye.setAttribute('aria-label', 'Show password');
+    input.before(wrap);
+    wrap.append(input, eye);
+    eye.onclick = () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      eye.classList.toggle('on', show);
+      eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    };
+  });
+}
+new MutationObserver(addEyes).observe(document.body, { childList: true, subtree: true });
+addEyes();
+// "Remember me" keeps the login on this device only, and only when ticked
+function remember(key, userId, passId) {
+  const user = document.getElementById(userId), pass = document.getElementById(passId);
+  user.name = 'username'; user.autocomplete = 'username';
+  pass.name = 'password'; pass.autocomplete = 'current-password';
+  const label = document.createElement('label');
+  label.className = 'keep';
+  label.innerHTML = '<input type="checkbox"> Remember me on this device';
+  (pass.closest('.pw') || pass).after(label);
+  const box = label.querySelector('input');
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (saved) { user.value = saved[0]; pass.value = saved[1]; box.checked = true; }
+  } catch (e) {}
+  return () => { // returns what to run after a successful login
+    const login = [user.value.trim(), pass.value];
+    return () => {
+      try { box.checked ? localStorage.setItem(key, JSON.stringify(login)) : localStorage.removeItem(key); } catch (e) {}
+    };
+  };
+}
+keep = remember('login_scanner', 'uid', 'pw');
 </script>
 </body>
 </html>
